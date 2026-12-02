@@ -16,7 +16,7 @@ def __compare_versions(v1: str, v2: str):
 
 def process_forge_client(raw_version: str) -> str:
     parts = raw_version.split('-')
-    return "Minecraft " + parts[0]
+    return parts[0]
 
 
 def process_forge_loader(raw_version: str) -> str:
@@ -30,9 +30,9 @@ def process_forge_loader(raw_version: str) -> str:
 def process_fabric_client(raw_version: str) -> str:
     parts = raw_version.split('-')
     if 'loader' in raw_version:
-        return "Minecraft " + parts[-1]
+        return parts[-1]
     else:
-        return "Minecraft " + parts[0]
+        return parts[0]
 
 
 def process_fabric_loader(raw_version: str) -> str:
@@ -48,7 +48,7 @@ def process_neoforge_client(raw_version: str) -> str | None:
     if parts[0] == 'neoforge':
         return None
     else:
-        return "Minecraft " + parts[0]
+        return parts[0]
 
 
 def process_neoforge_loader(raw_version: str) -> str:
@@ -57,7 +57,7 @@ def process_neoforge_loader(raw_version: str) -> str:
 
 
 def process_vanilla_client(raw_version: str) -> str:
-    return "Minecraft " + raw_version
+    return raw_version
 
 
 def process_vanilla_loader(raw_version: str) -> str:
@@ -67,9 +67,9 @@ def process_vanilla_loader(raw_version: str) -> str:
 def process_quilt_client(raw_version: str) -> str:
     parts = raw_version.split('-')
     if 'loader' in raw_version:
-        return "Minecraft " + parts[-1]
+        return parts[-1]
     else:
-        return "Minecraft " + parts[0]
+        return parts[0]
 
 
 def process_quilt_loader(raw_version: str) -> str:

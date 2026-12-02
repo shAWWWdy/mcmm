@@ -42,7 +42,7 @@ def dir(ctx):
 def client(ctx):
     """Show current client version"""
     client_v = detect_client(ctx.obj['dir'])
-    click.echo(client_v if client_v is not None else "Could not define Minecraft client version.")
+    click.echo("Minecraft " + client_v if client_v is not None else "Could not define Minecraft client version.")
 
 
 @cli.command()
@@ -69,7 +69,7 @@ def setup(ctx, modloader, mc_version, loader_version, silent):
         click.echo("Could not define current Minecraft instance version. Specify with --mc-version.")
         return
 
-    click.echo(f"Installing {modloader} loader for {mc_version} ({loader_version if loader_version else "latest"})")
+    click.echo(f"Installing {modloader} loader for Minecraft {mc_version} ({loader_version if loader_version else "latest"})")
 
     setup_modloader(modloader, mc_version, loader_version, silent)
 

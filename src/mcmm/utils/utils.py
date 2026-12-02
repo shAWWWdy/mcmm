@@ -37,7 +37,7 @@ def __get_latest_version() -> str:
 def __process_raw_client_version(raw_version: str) -> str | None:
     actual_version = None
     if raw_version == 'latest-release':
-        actual_version = "Minecraft " + __get_latest_version()
+        actual_version = __get_latest_version()
     elif 'fabric' in raw_version.lower():
         actual_version = process_fabric_client(raw_version)
     elif 'forge' in raw_version.lower():
