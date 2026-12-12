@@ -21,6 +21,9 @@ def __find_default_minecraft_dir() -> str | None:
 
 
 def __get_latest_version() -> str:
+    """
+    Finds version manifest file in default minecraft directory and reads the latest version tag.
+    """
     minecraft_dir = __find_default_minecraft_dir()
     if minecraft_dir is None:
         return ""
@@ -72,8 +75,10 @@ def __process_raw_modloader_version(raw_version: str) -> str | None:
 
 def find_mods_dir(target_path: str | None = None) -> str | None:
     """
-    Returns mods/ directory. If run in minecraft profile folder, return its folder.
+    Returns mods/ directory. If run in minecraft profile folder, returns its folder.
     If not, searches for .minecraft/mods/ or provides None
+
+    :param  target_path: (Optional) Path for funciton to be executed in.
     """
     mods_dir = None
     cwd = target_path if target_path is not None else os.getcwd()
@@ -94,7 +99,10 @@ def find_mods_dir(target_path: str | None = None) -> str | None:
 def detect_client(target_path: str | None = None) -> str | None:
     """
     Return current Minecraft instance version.
+    If multiple instances are present in the same directory, the last used profile will be chosen.
     If not defined, then None.
+
+    :param  target_path: (Optional) Path to be executed in.
     """
     current_dir:str|None = target_path if target_path is not None else find_mods_dir(target_path)
     if current_dir is None:
@@ -132,6 +140,8 @@ def detect_modloader(target_path: str | None = None) -> str | None:
     """
     Return current modloader and its version.
     If not defined, then None.
+
+    :param  target_path: (Optional) Path to be executed in.
     """
     current_dir: str | None = target_path if target_path is not None else find_mods_dir(target_path)
     if current_dir is None:

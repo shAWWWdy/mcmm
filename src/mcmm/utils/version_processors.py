@@ -1,4 +1,8 @@
-def __compare_versions(v1: str, v2: str):
+def __compare_versions(v1: str, v2: str) -> int:
+    """
+    Returns 1 if the first version is newer -1 if the second version is newer, 0 if they are equal
+    :returns: -1 | 0 | 1
+    """
     v1, v2 = [int(i) for i in v1.split('.')], [int(i) for i in v2.split('.')]
     n, m = len(v1), len(v2)
     if n > m:
