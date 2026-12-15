@@ -60,8 +60,9 @@ def loader(ctx):
               help="Specify minecraft instance version if it can't be defined automatically.")
 @click.option("--loader-version", help="Specify modloader version if needed. Will choose latest otherwise.")
 @click.option("--silent", is_flag=True, help="Will pass arguments without opening the installer GUI")
+@click.option("--server", is_flag=True, help="Will download server into provided location (current by default)")
 @click.pass_context
-def setup(ctx, modloader, mc_version, loader_version, silent):
+def setup(ctx, modloader, mc_version, loader_version, silent, server):
     """Install specified modloader"""
     if not mc_version:
         mc_version = detect_client(ctx.obj['dir'])
@@ -71,7 +72,7 @@ def setup(ctx, modloader, mc_version, loader_version, silent):
 
     click.echo(f"Installing {modloader} loader for Minecraft {mc_version} ({loader_version if loader_version else "latest"})")
 
-    setup_modloader(modloader, mc_version, loader_version, silent)
+    setup_modloader(modloader, mc_version, loader_version, silent, server, ctx.obj['dir'])
 
 
 if __name__ == "__main__":

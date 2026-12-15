@@ -1,18 +1,20 @@
 import json
+import os
 import shutil
 import subprocess
+import urllib.error
 import urllib.request
 from pathlib import Path
-from .utils import __find_default_minecraft_dir
-from .version_processors import __compare_versions
 
 import click
+
+from .utils import __find_default_minecraft_dir
 
 CACHE_DIR = Path.home() / ".mcmm" / "cache" / "installers"
 HEADER = "Mozilla/5.0 (compatible; mcmm/0.1)"
 
 
-def setup_modloader(modloader: str, mc_version: str, modloader_version: str | None = None, silent: bool | None = None):
+def setup_modloader(modloader: str, mc_version: str, modloader_version: str | None = None, silent: bool | None = None, server:bool|None = None, path:str | None = None):
     """
     Downloads modloader installer and opens it.
 
@@ -20,18 +22,26 @@ def setup_modloader(modloader: str, mc_version: str, modloader_version: str | No
     :param mc_version: Minecraft client version
     :param modloader_version: Specify version of modloader if needed
     :param silent: If True, modloader installation will not invoke its GUI
+    :param server: If True, will server will be installed instead of client
+    :param path: Path to install server into
     """
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    if not path:
+        path = os.getcwd()
+    else:
+        path = os.path.abspath(os.path.expanduser(path))
+        if server:
+            os.makedirs(path, exist_ok=True)
 
     match modloader.lower():
         case "fabric":
-            __setup_fabric(mc_version, modloader_version, silent)
+            __setup_fabric(mc_version, modloader_version, silent, server, path)
         case "forge":
-            __setup_forge(mc_version, modloader_version, silent)
+            __setup_forge(mc_version, modloader_version, silent, server, path)
         case "neoforge":
-            __setup_neoforge(mc_version, modloader_version, silent)
+            __setup_neoforge(mc_version, modloader_version, silent, server, path)
         case "quilt":
-            __setup_quilt(mc_version, modloader_version, silent)
+            __setup_quilt(mc_version, modloader_version, silent, server, path)
 
 
 def __download_file(url: str, save_path: Path) -> bool:
@@ -50,10 +60,10 @@ def __download_file(url: str, save_path: Path) -> bool:
     return False
 
 
-def __setup_fabric(mc_version: str, modloader_version: str | None, silent:bool|None):
-    url = "https://meta.fabricmc.net/v2/versions/installer"
+def __setup_fabric(mc_version: str, modloader_version: str | None, silent: bool | None, server:bool|None = None, path:str | None = None):
+    versions_url = "https://meta.fabricmc.net/v2/versions/installer"
     try:
-        with urllib.request.urlopen(url) as response:
+        with urllib.request.urlopen(urllib.request.Request(versions_url, headers={"User-Agent": HEADER})) as response:
             data = json.loads(response.read().decode())
             url = data[0]['url']
             installer_version = data[0]['version']
@@ -74,32 +84,46 @@ def __setup_fabric(mc_version: str, modloader_version: str | None, silent:bool|N
 
     command = ["java", "-jar", str(installer_path)]
     if silent:
-        command += ["client", "-mcversion", mc_version]
+        if server:
+            command += ["server", "-mcversion", mc_version, "-dir"]
+            if path:
+                command += [path]
+            else:
+                command += [os.getcwd()]
+        else:
+            command += ["client", "-mcversion", mc_version]
         if modloader_version:
             command += ["-loader", modloader_version]
     subprocess.run(command)
 
-def __setup_forge(mc_version: str, modloader_version:str|None, silent:bool|None):
+
+def __setup_forge(mc_version: str, modloader_version: str | None, silent: bool | None, server:bool|None = None, path:str | None = None):
     versions_url = "https://files.minecraftforge.net/net/minecraftforge/forge/maven-metadata.json"
     download_url = "https://maven.minecraftforge.net/net/minecraftforge/forge/{ARTIFACT}/forge-{ARTIFACT}-installer.jar"
-    if modloader_version is None or modloader_version == "":
-        try:
-            with urllib.request.urlopen(urllib.request.Request(versions_url, headers={"User-Agent": HEADER})) as response:
-                data:dict[str, list[str]] = json.loads(response.read().decode())
-                if mc_version in data:
-                    modloader_version = data[mc_version][-1]
-                else:
-                    click.echo("Could not find suitable installer version.")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(versions_url, headers={"User-Agent": HEADER})) as response:
+            data: dict[str, list[str]] = json.loads(response.read().decode())
+
+            builds = data.get(mc_version)
+            if not builds:
+                click.echo("Could not find suitable installer version.")
+                return
+
+            if modloader_version in (None, ""):
+                artifact = builds[-1]
+            else:
+                want = f"{mc_version}-{modloader_version}"
+                artifact = next((a for a in builds if a == want or a.startswith(want + "-")), None)
+                if artifact is None:
+                    click.echo(f"No Forge build {modloader_version} for Minecraft {mc_version}")
                     return
-        except Exception as e:
-            click.echo(f"Could not get installer URL: {e}")
-            return
+    except Exception as e:
+        click.echo(f"Could not get installer URL: {e}")
+        return
 
-    download_url = download_url.replace("{ARTIFACT}", modloader_version)
+    download_url = download_url.replace("{ARTIFACT}", artifact)
 
-
-
-    filename = f"forge-{mc_version}-{modloader_version}.jar"
+    filename = f"forge-{artifact}-installer.jar"
     installer_path = CACHE_DIR / filename
     if installer_path.is_file():
         click.echo(f"Requirement already satisfied: forge installer in {installer_path}")
@@ -111,29 +135,38 @@ def __setup_forge(mc_version: str, modloader_version:str|None, silent:bool|None)
 
     command = ["java", "-jar", installer_path]
     if silent:
-        mc_dir = __find_default_minecraft_dir()
-        if mc_dir is not None:
-            command.extend(["--installClient", mc_dir])
+        if server:
+            command.extend(["--installServer", path])
         else:
-            click.echo("Could not find default minecraft directory, installation aborted.")
-            return
-    subprocess.run(command, cwd=CACHE_DIR)
+            mc_dir = __find_default_minecraft_dir()
+            if mc_dir is not None:
+                command.extend(["--installClient", mc_dir])
+            else:
+                click.echo("Could not find default minecraft directory, installation aborted.")
+                return
+    subprocess.run(command, cwd=(path))
 
 
-def __setup_neoforge(mc_version: str, modloader_version: str | None, silent: bool | None):
+def __setup_neoforge(mc_version: str, modloader_version: str | None, silent: bool | None, server:bool|None = None, path:str | None = None):
     versions_url = "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge"
     download_url = "https://maven.neoforged.net/releases/net/neoforged/neoforge/{MODLOADER}/neoforge-{MODLOADER}-installer.jar"
-    if __compare_versions(mc_version, "26.1") >= 0:
-        mc_version_prefix = mc_version + ".0."
+    parts = mc_version.split(".")
+    if parts[0] == "1":
+        parts = parts[1:]
+        while len(parts) < 2:
+            parts.append("0")
     else:
-        mc_version_prefix = mc_version[mc_version.find('.') + 1:] + '.'
+        while len(parts) < 3:
+            parts.append("0")
+    mc_version_prefix = ".".join(parts) + "."
 
     if modloader_version is None or modloader_version == "":
         try:
-            with urllib.request.urlopen(urllib.request.Request(versions_url, headers={"User-Agent":HEADER})) as response:
-                data:list[str] = json.loads(response.read().decode())['versions']     # Genuinely braindead version list
+            with urllib.request.urlopen(
+                    urllib.request.Request(versions_url, headers={"User-Agent": HEADER})) as response:
+                data: list[str] = json.loads(response.read().decode())['versions']  # Genuinely braindead version list
                 for item in data[::-1]:
-                    if mc_version_prefix in item:
+                    if item.startswith(mc_version_prefix) and "-" not in item and "+" not in item:
                         modloader_version = item
                         break
                 else:
@@ -156,16 +189,47 @@ def __setup_neoforge(mc_version: str, modloader_version: str | None, silent: boo
 
     command = ["java", "-jar", installer_path]
     if silent:
-        mc_dir = __find_default_minecraft_dir()
-        if mc_dir is not None:
-            command.extend(["--installClient", mc_dir])
+        if server:
+            command.extend(["--installServer", path])
         else:
-            click.echo("Could not find minecraft default directory, installation aborted")
-            return
-    subprocess.run(command, cwd=CACHE_DIR)
+            mc_dir = __find_default_minecraft_dir()
+            if mc_dir is not None:
+                command.extend(["--installClient", mc_dir])
+            else:
+                click.echo("Could not find minecraft default directory, installation aborted")
+                return
+    subprocess.run(command, cwd=path)
 
-def __setup_quilt(mc_version: str, modloader_version: str | None, silent: bool | None):
-    versions_url = ""
-    download_url = ""
-    pass
 
+def __setup_quilt(mc_version: str, modloader_version: str | None, silent: bool | None, server:bool|None = None, path:str | None = None):
+    versions_url = "https://meta.quiltmc.org/v3/versions/installer"
+    download_url = None
+    try:
+        with urllib.request.urlopen(urllib.request.Request(versions_url, headers={"User-Agent": HEADER})) as response:
+            data = json.loads(response.read().decode())
+            download_url = data[0]['url']
+            installer_version = data[0]['version']
+    except Exception as e:
+        click.echo(f"Could not get installer URL: {e}")
+        return
+
+    filename = f"quilt-{installer_version}.jar"
+    installer_path = CACHE_DIR / filename
+
+    if installer_path.is_file():
+        click.echo(f"Requirement already satisfied: {installer_path}")
+    elif not __download_file(download_url, installer_path):
+        click.echo("Could not download quilt installer")
+        return
+    else:
+        click.echo(f"Quilt installer downloaded successfully in {installer_path}")
+
+    command = ['java', '-jar', installer_path]
+    if silent:
+        if server:
+            command.extend(["install", "server", mc_version, f"--install-dir={path}"])
+        else:
+            command.extend(['install', 'client', mc_version])
+        if modloader_version:
+            command += ["-loader", modloader_version]
+    subprocess.run(command)
