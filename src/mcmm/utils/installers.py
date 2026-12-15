@@ -31,7 +31,7 @@ def setup_modloader(modloader: str, mc_version: str, modloader_version: str | No
         case "neoforge":
             __setup_neoforge(mc_version, modloader_version, silent)
         case "quilt":
-            pass
+            __setup_quilt(mc_version, modloader_version, silent)
 
 
 def __download_file(url: str, save_path: Path) -> bool:
@@ -163,3 +163,9 @@ def __setup_neoforge(mc_version: str, modloader_version: str | None, silent: boo
             click.echo("Could not find minecraft default directory, installation aborted")
             return
     subprocess.run(command, cwd=CACHE_DIR)
+
+def __setup_quilt(mc_version: str, modloader_version: str | None, silent: bool | None):
+    versions_url = ""
+    download_url = ""
+    pass
+
