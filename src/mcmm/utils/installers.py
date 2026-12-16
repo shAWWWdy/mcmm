@@ -8,7 +8,7 @@ from pathlib import Path
 
 import click
 
-from .utils import __find_default_minecraft_dir
+from .utils import find_default_minecraft_dir
 
 CACHE_DIR = Path.home() / ".mcmm" / "cache" / "installers"
 HEADER = "Mozilla/5.0 (compatible; mcmm/0.1)"
@@ -138,7 +138,7 @@ def __setup_forge(mc_version: str, modloader_version: str | None, silent: bool |
         if server:
             command.extend(["--installServer", path])
         else:
-            mc_dir = __find_default_minecraft_dir()
+            mc_dir = find_default_minecraft_dir()
             if mc_dir is not None:
                 command.extend(["--installClient", mc_dir])
             else:
@@ -192,7 +192,7 @@ def __setup_neoforge(mc_version: str, modloader_version: str | None, silent: boo
         if server:
             command.extend(["--installServer", path])
         else:
-            mc_dir = __find_default_minecraft_dir()
+            mc_dir = find_default_minecraft_dir()
             if mc_dir is not None:
                 command.extend(["--installClient", mc_dir])
             else:

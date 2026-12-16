@@ -4,7 +4,7 @@ import platform
 from .version_processors import *
 from datetime import datetime
 
-def __find_default_minecraft_dir() -> str | None:
+def find_default_minecraft_dir() -> str | None:
     system = platform.system()
     minecraft_dir = None
 
@@ -24,7 +24,7 @@ def __get_latest_version() -> str:
     """
     Finds version manifest file in default minecraft directory and reads the latest version tag.
     """
-    minecraft_dir = __find_default_minecraft_dir()
+    minecraft_dir = find_default_minecraft_dir()
     if minecraft_dir is None:
         return ""
     latest = ""
@@ -84,7 +84,7 @@ def find_mods_dir(target_path: str | None = None) -> str | None:
     cwd = target_path if target_path is not None else os.getcwd()
     cwd_name = os.path.basename(cwd)
     candidate = os.path.join(cwd, "mods")
-    minecraft_dir = __find_default_minecraft_dir()
+    minecraft_dir = find_default_minecraft_dir()
 
     if cwd_name == "mods":
         mods_dir = cwd
@@ -108,7 +108,7 @@ def detect_client(target_path: str | None = None) -> str | None:
     if current_dir is None:
         return None
     raw_version = None
-    minecraft_dir = __find_default_minecraft_dir()
+    minecraft_dir = find_default_minecraft_dir()
     if minecraft_dir is None:
         return None
     try:
@@ -147,7 +147,7 @@ def detect_modloader(target_path: str | None = None) -> str | None:
     if current_dir is None:
         return None
     raw_version = None
-    minecraft_dir = __find_default_minecraft_dir()
+    minecraft_dir = find_default_minecraft_dir()
     if minecraft_dir is None:
         return None
     try:

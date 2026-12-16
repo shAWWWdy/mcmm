@@ -2,6 +2,8 @@ import click
 import mcmm
 from mcmm.utils.installers import *
 from mcmm.utils.utils import *
+import mcmm.utils.cache as cache
+import os
 
 @click.group(invoke_without_command=True)
 @click.option("--version", "-V", is_flag=True, help="Show version.")
@@ -20,36 +22,55 @@ def cli(ctx, version, target_dir):
 
 
 @cli.command()
+@click.option("--dir", "-d", "target_dir", type=click.Path(exists=True, file_okay=False),
+              default=None, help="Execute in provided directory.")
 @click.pass_context
-def list(ctx):
+def list(ctx, target_dir):
     """List all installed mods in current mods folder"""
-    mods_dir = find_mods_dir(ctx.obj['dir'])
+    if target_dir is None:
+        target_dir = ctx.obj['dir']
+    mods_dir = find_mods_dir(target_dir)
+    if mods_dir is None:
+        click.echo("Could not find mods directory. Make sure it exists.")
+        return
     mods = [entry.name for entry in os.scandir(mods_dir) if entry.is_file() and entry.name.endswith(".jar")]
     for mod in mods:
         click.echo(mod)
 
 
 @cli.command()
+@click.option("--dir", "-d", "target_dir", type=click.Path(exists=True, file_okay=False),
+              default=None, help="Execute in provided directory.")
 @click.pass_context
-def dir(ctx):
+def dir(ctx, target_dir):
     """Show current mods path"""
-    mods_dir = find_mods_dir(ctx.obj['dir'])
-    click.echo(mods_dir if mods_dir is not None else "Could not find mods directory")
+    if target_dir is None:
+        target_dir = ctx.obj['dir']
+    mods_dir = find_mods_dir(target_dir)
+    click.echo(mods_dir if mods_dir is not None else "Could not find mods directory. Make sure it exists.")
 
 
 @cli.command()
+@click.option("--dir", "-d", "target_dir", type=click.Path(exists=True, file_okay=False),
+              default=None, help="Execute in provided directory.")
 @click.pass_context
-def client(ctx):
+def client(ctx, target_dir):
     """Show current client version"""
-    client_v = detect_client(ctx.obj['dir'])
+    if target_dir is None:
+        target_dir = ctx.obj['dir']
+    client_v = detect_client(target_dir)
     click.echo("Minecraft " + client_v if client_v is not None else "Could not define Minecraft client version.")
 
 
 @cli.command()
+@click.option("--dir", "-d", "target_dir", type=click.Path(exists=True, file_okay=False),
+              default=None, help="Execute in provided directory.")
 @click.pass_context
-def loader(ctx):
+def loader(ctx, target_dir):
     """Show current modloader and its version"""
-    loader_v = detect_modloader(ctx.obj['dir'])
+    if target_dir is None:
+        target_dir = ctx.obj['dir']
+    loader_v = detect_modloader(target_dir)
     click.echo(loader_v if loader_v is not None else "Could not define modloader version. Consider downloading one.")
 
 
@@ -61,18 +82,41 @@ def loader(ctx):
 @click.option("--loader-version", help="Specify modloader version if needed. Will choose latest otherwise.")
 @click.option("--silent", is_flag=True, help="Will pass arguments without opening the installer GUI")
 @click.option("--server", is_flag=True, help="Will download server into provided location (current by default)")
+@click.option("--dir", "-d", "target_dir", type=click.Path(exists=True, file_okay=False),
+              default=None, help="Execute in provided directory.")
 @click.pass_context
-def setup(ctx, modloader, mc_version, loader_version, silent, server):
+def setup(ctx, modloader, mc_version, loader_version, silent, server, target_dir):
     """Install specified modloader"""
     if not mc_version:
         mc_version = detect_client(ctx.obj['dir'])
     if not mc_version:
         click.echo("Could not define current Minecraft instance version. Specify with --mc-version.")
         return
+    if target_dir is None:
+        target_dir = ctx.obj['dir']
 
     click.echo(f"Installing {modloader} loader for Minecraft {mc_version} ({loader_version if loader_version else "latest"})")
+    setup_modloader(modloader, mc_version, loader_version, silent, server, target_dir)
 
-    setup_modloader(modloader, mc_version, loader_version, silent, server, ctx.obj['dir'])
+@cli.command(name="cache")
+@click.argument("action", type=click.Choice(["dir", "list", "remove", "purge"], case_sensitive=False))
+@click.argument("target", required=False, default=None)
+def cache_func(action, target):
+    match action:
+        case "dir":
+            click.echo(cache.dir())
+        case "list":
+            cache.list()
+        case "remove":
+            if target is None:
+                click.echo("Usage: mcmm cache remove <filename>")
+                return
+            cache.remove(target)
+        case "purge":
+            cache.purge()
+
+
+
 
 
 if __name__ == "__main__":
