@@ -8,7 +8,7 @@ from pathlib import Path
 
 import click
 
-from .utils import find_default_minecraft_dir
+from .detectors import find_default_minecraft_dir
 
 CACHE_DIR = Path.home() / ".mcmm" / "cache" / "installers"
 HEADER = "Mozilla/5.0 (compatible; mcmm/0.1)"

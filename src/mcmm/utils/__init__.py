@@ -1,4 +1,4 @@
-from .utils import find_mods_dir, detect_client, detect_modloader
+from .detectors import find_mods_dir, detect_client, detect_modloader
 from .installers import setup_modloader
 from .cache import *
 
