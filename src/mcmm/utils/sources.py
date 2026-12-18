@@ -12,11 +12,10 @@ def __get(path: str, params: dict | None = None):
     with urllib.request.urlopen(req, timeout=30) as response:
         return json.loads(response.read().decode())
 
-def search(query: str, mc_version: str | None = None, loader: str | None = None,
+def search(query: str, mc_version: str, loader: str,
            limit: int = 10, offset: int = 0, index: str = "relevance") -> dict:
     """
     Поиск проектов. Возвращает ответ API целиком: hits, total_hits, offset, limit.
-    Исключения намеренно не глушим — их обрабатывает CLI.
     """
     facets = [["project_type:mod"]]
     if mc_version:
@@ -47,3 +46,48 @@ def resolve(name: str, mc_version: str | None = None, loader: str | None = None)
             return h, hits
 
     return (hits[0], hits) if len(hits) == 1 else (None, hits)
+
+"""
+hits:
+    project_id: str - Random string
+    project_type: str - mod
+    all_project_types:list[str] - list of types
+    slug:str - id for download
+    author:str - -//-
+    author_id:str - Random string
+    organization:str - -//-
+    organisation_id:str - Random string
+    title:str - Mod name
+    description: str - -//-
+    categories: list[str] - modloaders, type of mod
+    display_categories: list[str] - -//-
+    versions: list[str] - Supported MC versions
+    downloads: int - -//-
+    follows: int - -//-
+    icon_url: str - -//-
+    date_created: str - -//-
+    date_modified:str - -//-
+    latest_version:str - hash
+    license:str - -//-
+    client_side:str - Required or not
+    server_side:str - Supported or not
+    environment:list[str] - Convenient side definition
+    disclosure_types:str - ?
+    gallery: list[str] - -//-
+    featured_gallery: list[str] - ?
+    color: int - ?
+"""
+
+
+def parse_search_output(hits: dict) -> str:
+    rows = [[h['title'], h['slug'], h['environment'][0]] for h in hits['hits']]
+    if not rows:
+        return "Nothing found"
+    rows.insert(0, ['Title', 'Slug', 'Environment'])
+
+    widths = [max(len(row[j]) for row in rows) for j in range(len(rows[0]))]
+    rows.insert(1, ['='*(sum(widths) + 3 * (len(rows[0]) - 1))])
+    return '\n'.join(
+        ' | '.join(cell.ljust(widths[j]) for j, cell in enumerate(row)).rstrip()
+        for row in rows
+    ) + "\n" + f"{len(rows)} total".rjust((sum(widths) + 3 * (len(rows[0]) - 1)))
