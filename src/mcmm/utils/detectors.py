@@ -82,15 +82,19 @@ def find_mods_dir(target_path: str | None = None) -> str | None:
     """
     mods_dir = None
     cwd = target_path if target_path is not None else os.getcwd()
-    cwd_name = os.path.basename(cwd)
-    candidate = os.path.join(cwd, "mods")
     minecraft_dir = find_default_minecraft_dir()
 
-    if cwd_name == "mods":
-        mods_dir = cwd
-    elif os.path.isdir(candidate):
-        mods_dir = candidate
-    elif minecraft_dir:
+    try:
+        with open(os.path.join(minecraft_dir, "launcher_profiles.json"), 'r') as file:
+            profiles = json.load(file)['profiles']
+            for key in profiles.keys():
+                profile = profiles[key]
+                if 'gameDir' in profile.keys() and profile['gameDir'] in cwd:
+                    return os.path.join(profile['gameDir'], "mods")
+    except Exception:
+        pass
+
+    if minecraft_dir:
         mods_dir = os.path.join(minecraft_dir, "mods")
 
     return mods_dir

@@ -145,9 +145,9 @@ def search(ctx, target, modloader, mc_version, loader_version, target_dir):
     if modloader is None or loader_version is None:
         temp = detect_modloader(target_dir)
         if temp is not None:
-            modloader = temp.split()[0] if modloader is None else modloader
-            loader_version = temp.split()[-1] if loader_version is None else loader_version
-        if modloader is None:
+            modloader = temp.split()[0].lower().strip() if modloader is None else modloader
+            loader_version = temp.split()[-1].strip() if loader_version is None else loader_version
+        if modloader is None or modloader == 'vanilla':
             click.echo("Could not define currently used modloader. Try specifying it.")
             return
         if loader_version is None:
