@@ -4,7 +4,7 @@ import mcmm
 import mcmm.utils.cache as cache
 from mcmm.utils.detectors import *
 from mcmm.utils.installers import *
-from mcmm.utils.sources import search as srch, parse_search_output
+from mcmm.utils.sources import search as srch, parse_search_output, install as instl
 
 
 @click.group(invoke_without_command=True)
@@ -164,12 +164,27 @@ def search(ctx, target, modloader, mc_version, target_dir, limit, offset):
 @click.argument("modloader", required=False, default=None,
                 type=click.Choice(["fabric", "forge", "neoforge", "quilt"], case_sensitive=False))
 @click.option("--mc-version", "-c", default=None, help="Specify Minecraft instance version")
-@click.option("--mod-version", "-v", default=None, help="Specify Minecraft instance version")
+@click.option("--mod-version", "-v", default=None, help="Specify mod version")
 @click.option("--dir", "-d", "target_dir", type=click.Path(exists=True, file_okay=False),
               default=None, help="Execute in provided directory.")
 @click.pass_context
-def install(ctx, modloader, mc_version, mod_version, target_dir):
-    pass
+def install(ctx, target, modloader, mc_version, mod_version, target_dir):
+    target_dir = find_mods_dir(ctx.obj['dir'] if target_dir is None else target_dir)
+    mods_dir = find_mods_dir(target_dir)
+    if mods_dir is None:
+        click.echo("Could not find mods directory.")
+        return
+    modloader = detect_modloader(target_dir).split()[0].lower() if modloader is None else modloader
+    mc_version = detect_client(target_dir).split()[-1] if mc_version is None else mc_version
+    if modloader is None:
+        click.echo("Could not define modloader. Try specifying it.")
+        return
+    if mc_version is None:
+        click.echo("Could not define Minecraft instance version. Try specifying it.")
+        return
+    print(target, modloader, mc_version, mods_dir, mod_version)
+    instl(target, modloader, mc_version, mods_dir, mod_version)
+
 
 if __name__ == "__main__":
     cli()

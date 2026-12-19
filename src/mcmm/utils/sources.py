@@ -1,8 +1,12 @@
 import json
-import urllib.request, urllib.error, urllib.parse
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
 
 API = "https://api.modrinth.com/v2"
 HEADER = {"User-Agent": "mcmm/0.0.0 (https://github.com/shAWWWdy/mcmm)"}
+
 
 def __get(path: str, params: dict | None = None):
     url = f"{API}{path}"
@@ -11,6 +15,7 @@ def __get(path: str, params: dict | None = None):
     req = urllib.request.Request(url, headers=HEADER)
     with urllib.request.urlopen(req, timeout=30) as response:
         return json.loads(response.read().decode())
+
 
 def search(query: str, mc_version: str, loader: str,
            limit: int = 10, offset: int = 0, index: str = "relevance") -> dict:
@@ -31,21 +36,6 @@ def search(query: str, mc_version: str, loader: str,
         "index": index,
     })
 
-def resolve(name: str, mc_version: str | None = None, loader: str | None = None):
-    """
-    Ищет проект по имени. Возвращает (проект или None, список кандидатов).
-    Нужна для install <name> — там нельзя угадывать при неоднозначности.
-    """
-    hits = search(name, mc_version, loader, limit=10)["hits"]
-    if not hits:
-        return None, []
-
-    lowered = name.lower()
-    for h in hits:
-        if h["slug"].lower() == lowered or h["title"].lower() == lowered:
-            return h, hits
-
-    return (hits[0], hits) if len(hits) == 1 else (None, hits)
 
 """
 hits:
@@ -86,8 +76,66 @@ def parse_search_output(hits: dict) -> str:
     rows.insert(0, ['Title', 'Slug', 'Environment'])
 
     widths = [max(len(row[j]) for row in rows) for j in range(len(rows[0]))]
-    rows.insert(1, ['='*(sum(widths) + 3 * (len(rows[0]) - 1))])
+    rows.insert(1, ['=' * (sum(widths) + 3 * (len(rows[0]) - 1))])
     return '\n'.join(
         ' | '.join(cell.ljust(widths[j]) for j, cell in enumerate(row)).rstrip()
         for row in rows
     ) + "\n" + f"{len(rows)} total".rjust((sum(widths) + 3 * (len(rows[0]) - 1)))
+
+
+def get_versions(project: str, mc_version: str,
+                 loader: str) -> list[dict]:
+    params = {}
+    if loader:
+        params["loaders"] = json.dumps([loader])  # '["fabric"]'
+    if mc_version:
+        params["game_versions"] = json.dumps([mc_version])  # '["1.21.1"]'
+    return __get(f"/project/{project}/version", params)
+
+def __pick_version(versions: list[dict], wanted: str) -> dict:
+    import re
+    # 1. Точное совпадение по номеру или id — всегда приоритет
+    for v in versions:
+        if wanted in (v["version_number"], v["id"]):
+            return v
+
+    # 2. Подстрока с границами
+    pattern = re.compile(r"(?<![\d.])" + re.escape(wanted) + r"(?!\d)")
+    candidates = [v for v in versions if pattern.search(v["version_number"])]
+    if not candidates:
+        raise LookupError(f"No version matching {wanted}. Available: "
+                          + ", ".join(v["version_number"] for v in versions))
+
+    # 3. Среди совпавших предпочитаем релиз
+    releases = [v for v in candidates if v["version_type"] == "release"]
+    if releases:
+        candidates = releases
+
+    # 4. Всё ещё неоднозначно — не угадываем
+    if len(candidates) > 1:
+        raise LookupError("Ambiguous, be more specific: "
+                          + ", ".join(v["version_number"] for v in candidates))
+    return candidates[0]
+
+
+def install(target: str, modloader: str, mc_version: str, target_dir: str,
+            mod_version: str | None = None):
+    from .installers import __download_file
+    versions = [v for v in get_versions(target, mc_version, modloader)
+                if v.get("status") == "listed"]
+    if not versions:
+        raise LookupError(f"No builds of {target} for {modloader} {mc_version}")
+
+    if mod_version is not None:
+        version = __pick_version(versions, mod_version)
+    else:
+        version = next((v for v in versions if v["version_type"] == "release"), versions[0])
+
+    file = next((f for f in version["files"] if f.get("primary")), version["files"][0])
+    dest = Path(target_dir) / file["filename"]
+
+    if not __download_file(file["url"], dest):
+        raise RuntimeError(f"Failed to download {file['filename']}")
+
+    required = [d for d in version["dependencies"] if d["dependency_type"] == "required"]
+    return version, file, dest, required
