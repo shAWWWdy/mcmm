@@ -1,5 +1,5 @@
 import os
-
+import click
 import mcmm
 import mcmm.utils.cache as cache
 from mcmm.utils.detectors import *
@@ -124,40 +124,42 @@ def cache_func(action, target):
 
 @cli.command()
 @click.argument("target", required=True, default=None)
-@click.argument("modloader", required=False, default=None,
-                type=click.Choice(["fabric", "forge", "neoforge", "quilt"], case_sensitive=False))
-@click.option("--mc-version", "-c", default=None, help="Specify Minecraft instance version")
+@click.argument("modloader", required=False, default="any",
+                type=click.Choice(["fabric", "forge", "neoforge", "quilt", "any"], case_sensitive=False))
+@click.option("--mc-version", "-c", required=False, default='any', help="Specify Minecraft instance version")
 @click.option("--dir", "-d", "target_dir", type=click.Path(exists=True, file_okay=False),
               default=None, help="Execute in provided directory.")
 @click.option("--limit", "-l", default=10, help="How many rows to show")
-@click.option("--offset", "-f", default=0, help="How many rows to show")
+@click.option("--offset", "-f", default=0, help="How many rows to skip")
+@click.option("--suitable", "-s", default=False, is_flag=True, help="Show suitable mods only")
 @click.pass_context
-def search(ctx, target, modloader, mc_version, target_dir, limit, offset):
+def search(ctx, target, modloader, mc_version, target_dir, limit, offset, suitable):
     """
     Search for available downloads of target
     """
     if target is None:
-        click.echo("Usage: mcmm search <target>")
+        click.echo("Provide a target to search")
         return
     if target_dir is None:
         temp = ctx.obj['dir']
         if temp is not None:
             target_dir = temp
-    if modloader is None:
-        temp = detect_modloader(target_dir)
-        if temp is not None:
-            modloader = temp.split()[0].lower().strip() if modloader is None else modloader
-        if modloader is None or modloader == 'vanilla':
-            click.echo("Could not define currently used modloader. Try specifying it.")
-            return
-    if mc_version is None:
-        mc_version = detect_client(target_dir)
-        if mc_version is None:
-            click.echo("Could not define current Minecraft instance version. Try specifying it with --mc-version")
-            return
+    if suitable:
+        if modloader == 'any':
+            temp = detect_modloader(target_dir)
+            if temp is not None:
+                modloader = temp.split()[0].lower().strip()
+            if modloader == 'vanilla' or None:
+                click.echo("Could not define currently used modloader. Try specifying it.")
+                return
+        if mc_version == 'any':
+            mc_version = detect_client(target_dir)
+            if mc_version is None:
+                click.echo("Could not define current Minecraft instance version. Try specifying it with --mc-version")
+                return
 
-    click.echo(f"Looking up {target} for {modloader} (Minecraft {mc_version})...")
-    click.echo(parse_search_output(srch(target, mc_version, modloader, limit, offset)))
+    click.echo(f"Looking up {target} for {modloader + (" modloader" if modloader == "any" else "")} (Minecraft {mc_version})...")
+    click.echo(parse_search_output(srch(target, mc_version, modloader, suitable, limit, offset), suitable))
 
 @cli.command()
 @click.argument("target", required=True)
@@ -177,7 +179,7 @@ def install(ctx, target, modloader, mc_version, mod_version, target_dir):
     modloader = detect_modloader(target_dir).split()[0].lower() if modloader is None else modloader
     mc_version = detect_client(target_dir).split()[-1] if mc_version is None else mc_version
     if modloader is None:
-        click.echo("Could not define modloader. Try specifying it.")
+        click.echo("Could not define currently used modloader. Try specifying it.")
         return
     if mc_version is None:
         click.echo("Could not define Minecraft instance version. Try specifying it.")

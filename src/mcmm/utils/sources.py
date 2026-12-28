@@ -17,15 +17,14 @@ def __get(path: str, params: dict | None = None):
         return json.loads(response.read().decode())
 
 
-def search(query: str, mc_version: str, loader: str,
+def search(query: str, mc_version: str, loader: str, suitable:bool,
            limit: int = 10, offset: int = 0, index: str = "relevance") -> dict:
     """
     Поиск проектов. Возвращает ответ API целиком: hits, total_hits, offset, limit.
     """
     facets = [["project_type:mod"]]
-    if mc_version:
+    if suitable:
         facets.append([f"versions:{mc_version}"])
-    if loader:
         facets.append([f"categories:{loader}"])
 
     return __get("/search", {
@@ -69,18 +68,28 @@ hits:
 """
 
 
-def parse_search_output(hits: dict) -> str:
-    rows = [[h['title'], h['slug'], h['environment'][0]] for h in hits['hits']]
+def parse_search_output(hits: dict, suitable:bool) -> str:
+    if suitable:
+        rows = [[h['title'], h['slug'], h['environment'][0]] for h in hits['hits']]
+    else:
+        rows = [[h['title'], h['slug'], h['environment'][0], ', '.join(h['display_categories']),
+                 ' ... '.join([h['versions'][0].ljust(6), h['versions'][-1].rjust(6)])] for h in hits['hits']]
+
     if not rows:
         return "Nothing found"
-    rows.insert(0, ['Title', 'Slug', 'Environment'])
+
+    if suitable:
+        rows.insert(0, ['Title', 'Slug', 'Environment'])
+    else:
+        rows.insert(0, ['Title', 'Slug', 'Environment', 'Categories', 'Versions'])
+
 
     widths = [max(len(row[j]) for row in rows) for j in range(len(rows[0]))]
     rows.insert(1, ['=' * (sum(widths) + 3 * (len(rows[0]) - 1))])
     return '\n'.join(
         ' | '.join(cell.ljust(widths[j]) for j, cell in enumerate(row)).rstrip()
         for row in rows
-    ) + "\n" + f"{len(rows)} total".rjust((sum(widths) + 3 * (len(rows[0]) - 1)))
+    ) + "\n" + f"{len(rows) - 2} shown".rjust((sum(widths) + 3 * (len(rows[0]) - 1)))
 
 
 def get_versions(project: str, mc_version: str,
