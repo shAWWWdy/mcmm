@@ -184,7 +184,6 @@ def install(ctx, target, modloader, mc_version, mod_version, target_dir):
     if mc_version is None:
         click.echo("Could not define Minecraft instance version. Try specifying it.")
         return
-    print(target, modloader, mc_version, mods_dir, mod_version)
     instl(target, modloader, mc_version, mods_dir, mod_version)
 
 

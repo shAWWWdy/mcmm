@@ -72,8 +72,21 @@ def parse_search_output(hits: dict, suitable:bool) -> str:
     if suitable:
         rows = [[h['title'], h['slug'], h['environment'][0]] for h in hits['hits']]
     else:
-        rows = [[h['title'], h['slug'], h['environment'][0], ', '.join(h['display_categories']),
-                 ' ... '.join([h['versions'][0].ljust(6), h['versions'][-1].rjust(6)])] for h in hits['hits']]
+        rows = []
+        for h in hits['hits']:
+            row = [h['title'], h['slug'], h['environment'][0], ', '.join(h['display_categories'])]
+            def version_key(version: str):
+                core, _, suffix = version.replace("+", "-").partition("-")
+                def parts(s):
+                    return tuple((0, int(p)) if p.isdigit() else (1, p)
+                                 for p in s.split(".") if p)
+                return (core.split(".")[0].isdigit(),
+                        parts(core),
+                        not suffix,
+                        parts(suffix.replace("-", ".")))
+            versions:list[str] = sorted([v for v in h['versions'] if v.replace('.', '').isdigit()], key=version_key)
+            row.append(f"{versions[0].ljust(6)} ... {versions[-1].rjust(6)}")
+            rows.append(row)
 
     if not rows:
         return "Nothing found"
