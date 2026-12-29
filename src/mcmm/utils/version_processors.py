@@ -26,7 +26,7 @@ def process_forge_client(raw_version: str) -> str:
 def process_forge_loader(raw_version: str) -> str:
     parts = raw_version.split('-')
     if __compare_versions(parts[0], "1.13.0") == -1:
-        return "Forge " + parts[1].lower().replace('forge', ' ')
+        return "Forge " + parts[1].lower().replace('forge', '')
     else:
         return "Forge " + parts[-1]
 

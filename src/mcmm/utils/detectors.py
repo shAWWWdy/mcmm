@@ -1,8 +1,11 @@
 import json
 import os
 import platform
-from .version_processors import *
 from datetime import datetime
+from typing import cast
+
+from .version_processors import *
+
 
 def find_default_minecraft_dir() -> str | None:
     system = platform.system()
@@ -108,36 +111,31 @@ def detect_client(target_path: str | None = None) -> str | None:
 
     :param  target_path: (Optional) Path to be executed in.
     """
-    current_dir:str|None = target_path if target_path is not None else find_mods_dir(target_path)
+    current_dir: str | None = target_path if target_path is not None else find_mods_dir(target_path)
     if current_dir is None:
         return None
-    raw_version = None
     minecraft_dir = find_default_minecraft_dir()
     if minecraft_dir is None:
         return None
     try:
         with open(os.path.join(minecraft_dir, "launcher_profiles.json"), 'r') as file:
             profiles = json.load(file)['profiles']
-            last_used_profile = None
+            last_used_version: str | None = None
             last_used_time = 0
             for profile in profiles.values():
-                if 'lastUsed' in profile.keys() and profile['lastUsed']:
-                    time = int(datetime.fromisoformat(profile['lastUsed']).timestamp() * 1000)
-                    if time > last_used_time:
-                        last_used_time = time
-                        last_used_profile = profile['lastVersionId']
                 if 'gameDir' in profile.keys() and profile['gameDir'] in current_dir:
-                    raw_version: str = profile['lastVersionId']
-                    break
-            else:
-                if last_used_profile is not None:
-                    raw_version = last_used_profile
+                    if profile['gameDir'] in current_dir:
+                        if 'lastUsed' in profile.keys() and profile['lastUsed']:
+                            time = int(datetime.fromisoformat(profile['lastUsed']).timestamp() * 1000)
+                            if time > last_used_time:
+                                last_used_time = time
+                                last_used_version = profile['lastVersionId']
     except Exception:
         pass
 
-    if raw_version:
-        return __process_raw_client_version(raw_version)
-    return raw_version
+    if last_used_version is not None:
+        return __process_raw_client_version(last_used_version)
+    return last_used_version
 
 
 def detect_modloader(target_path: str | None = None) -> str | None:
@@ -150,30 +148,25 @@ def detect_modloader(target_path: str | None = None) -> str | None:
     current_dir: str | None = target_path if target_path is not None else find_mods_dir(target_path)
     if current_dir is None:
         return None
-    raw_version = None
     minecraft_dir = find_default_minecraft_dir()
     if minecraft_dir is None:
         return None
     try:
         with open(os.path.join(minecraft_dir, "launcher_profiles.json"), 'r') as file:
             profiles = json.load(file)['profiles']
-            last_used_profile = None
+            last_used_version: str | None = None
             last_used_time = 0
             for profile in profiles.values():
-                if 'lastUsed' in profile.keys() and profile['lastUsed']:
-                    time = int(datetime.fromisoformat(profile['lastUsed']).timestamp() * 1000)
-                    if time > last_used_time:
-                        last_used_time = time
-                        last_used_profile = profile['lastVersionId']
                 if 'gameDir' in profile.keys() and profile['gameDir'] in current_dir:
-                    raw_version: str = profile['lastVersionId']
-                    break
-            else:
-                if last_used_profile is not None:
-                    raw_version = last_used_profile
+                    if profile['gameDir'] in current_dir:
+                        if 'lastUsed' in profile.keys() and profile['lastUsed']:
+                            time = int(datetime.fromisoformat(profile['lastUsed']).timestamp() * 1000)
+                            if time > last_used_time:
+                                last_used_time = time
+                                last_used_version = cast(str, profile['lastVersionId'])
     except Exception:
         pass
 
-    if raw_version:
-        return __process_raw_modloader_version(raw_version)
-    return raw_version
+    if last_used_version is not None:
+        return __process_raw_modloader_version(last_used_version)
+    return last_used_version

@@ -171,8 +171,8 @@ def search(ctx, target, modloader, mc_version, target_dir, limit, offset, suitab
               default=None, help="Execute in provided directory.")
 @click.pass_context
 def install(ctx, target, modloader, mc_version, mod_version, target_dir):
-    target_dir = find_mods_dir(ctx.obj['dir'] if target_dir is None else target_dir)
-    mods_dir = find_mods_dir(target_dir)
+    target_dir = ctx.obj['dir'] if target_dir is None else target_dir
+    mods_dir = find_mods_dir(target_dir) if target_dir is not None else None
     if mods_dir is None:
         click.echo("Could not find mods directory.")
         return
@@ -184,7 +184,8 @@ def install(ctx, target, modloader, mc_version, mod_version, target_dir):
     if mc_version is None:
         click.echo("Could not define Minecraft instance version. Try specifying it.")
         return
-    instl(target, modloader, mc_version, mods_dir, mod_version)
+    print(target, modloader, mc_version, mods_dir, mod_version)
+    # instl(target, modloader, mc_version, mods_dir, mod_version)
 
 
 if __name__ == "__main__":
