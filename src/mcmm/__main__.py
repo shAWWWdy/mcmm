@@ -211,16 +211,42 @@ def install(ctx, target, modloader, mc_version, mod_version, target_dir):
         if dependencies:
             click.echo(f"There are {len(dependencies)} dependencies for this mod. Proceed with installation? [y/N] (Yes by default)")
             answer = input().lower()
-            while (answer not in ['y', 'n', '']):
+            while answer not in ['y', 'n', '']:
                 click.echo(f"There are {len(dependencies)} dependencies for this mod. Proceed with installation? [y/N] (Yes by default)")
                 answer = input()
-            if (answer == 'n'):
+            if answer == 'n':
                 return
             click.echo("Dependencies are currently unsupported") #TODO: Deps
     except (LookupError, RuntimeError) as e:
         click.echo(e)
 
+@cli.command()
+@click.argument("target", required=True)
+@click.option("--dir", "-d", "target_dir", type=click.Path(exists=True, file_okay=False),
+              default=None, help="Execute in provided directory.")
+@click.pass_context
+def uninstall(ctx, target, target_dir):
+    """
+    Remove the provided mod by ID or filename
+    If ID provided, removes the first occurrence of it
+    """
+    if target_dir is None:
+        target_dir = ctx.obj['dir']
+    mods_dir = find_mods_dir(target_dir)
+    if mods_dir is None:
+        click.echo("Could not find mods directory. Make sure it exists.")
+        return
 
+    target_path = os.path.join(mods_dir, target)
+    entries = [entry.path for entry in os.scandir(mods_dir) if entry.is_file() and entry.name.endswith(".jar")]
+    mods = listfunc(mods_dir)
+    if target_path in entries:
+        os.remove(target_path)
+        click.echo(f"{target} uninstalled successfully")
+    for i in range(len(mods)):
+        if mods[i][0] == target:
+            os.remove(entries[i - 1])
+            click.echo(f"{entries[i - 1]} uninstalled successfully")
 
 if __name__ == "__main__":
     cli()

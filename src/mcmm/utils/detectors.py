@@ -206,7 +206,7 @@ def read_mod_meta(path:str):
                         "version": data.get("version", "Undefined"),
                         "loader": "quilt",
                         "mc": deps.get("minecraft", "Undefined"),
-                        "side": md.get("environment", "*").replace("*", "both")}
+                        "side": md.get("environment", "*").replace("*", "both").lower()}
             for name, loader in (("META-INF/neoforge.mods.toml", "neoforge"),
                                   ("META-INF/mods.toml", "forge")):
                 if name not in names:
@@ -214,22 +214,22 @@ def read_mod_meta(path:str):
                 data = tomllib.loads(z.read(name).decode("utf-8", errors="replace"))
                 mod = (data.get("mods") or  [{}])[0]
                 mid = mod.get("modId")
-                version = mod.get("version") or ""
+                version = mod.get("version", "Undefined") or ""
                 if version.startswith("${"):
-                    version = __manifest_version(z) or None
+                    version = __manifest_version(z) or "Undefined"
                 mc, side = None, "both"
                 for dep in data.get("dependencies", {}).get(mid, []):
                     if dep.get("modId") == "minecraft":
                         mc = dep.get("versionRange", "Undefined")
                         if "extension" in mc:
-                            mc = None
+                            mc = "Undefined"
                         side = dep.get("side", "both")
                 return {"id": mid,
                         "name": mod.get("displayName", "Undefined") or mid,
                         "version": version,
                         "loader": loader,
-                        "mc": mc,
-                        "side": side}
+                        "mc": mc or "Undefined",
+                        "side": side.lower()}
             if "mcmod.info" in names:
                 raw = json.loads(z.read("mcmod.info").decode("utf-8", errors="replace"), strict=False)
                 items = raw.get("modList", []) if isinstance(raw, dict) else raw
