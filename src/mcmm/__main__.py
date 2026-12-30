@@ -26,8 +26,9 @@ def cli(ctx, version, target_dir):
 @cli.command()
 @click.option("--dir", "-d", "target_dir", type=click.Path(exists=True, file_okay=False),
               default=None, help="Execute in provided directory.")
+@click.option("--raw", is_flag=True, default=False)
 @click.pass_context
-def list(ctx, target_dir):
+def list(ctx, target_dir, raw):
     """List all installed mods in current mods folder"""
     if target_dir is None:
         target_dir = ctx.obj['dir']
@@ -35,9 +36,23 @@ def list(ctx, target_dir):
     if mods_dir is None:
         click.echo("Could not find mods directory. Make sure it exists.")
         return
-    mods = [entry.name for entry in os.scandir(mods_dir) if entry.is_file() and entry.name.endswith(".jar")]
-    for mod in mods:
-        click.echo(mod)
+
+    if raw:
+        mods = [entry.name for entry in os.scandir(mods_dir) if entry.is_file() and entry.name.endswith(".jar")]
+        for mod in mods:
+            click.echo(mod)
+        return
+
+    mods = listfunc(mods_dir)
+    if not mods:
+        click.echo(f"No mods detected at {mods_dir}")
+        return
+    widths = [max(len(row[j]) for row in mods) for j in range(len(mods[0]))]
+    mods.insert(1, ['=' * (sum(widths) + 3 * (len(mods[0]) - 1))])
+    click.echo(
+        '\n'.join([' | '.join(item.ljust(widths[i]) for (i, item) in enumerate(row)) for row in mods]) + '\n' +
+        f"{len(mods) - 2} total".rjust(sum(widths) + (len(mods[0]) - 1) * 3)
+    )
 
 
 @cli.command()
@@ -171,13 +186,20 @@ def search(ctx, target, modloader, mc_version, target_dir, limit, offset, suitab
               default=None, help="Execute in provided directory.")
 @click.pass_context
 def install(ctx, target, modloader, mc_version, mod_version, target_dir):
+    """
+    Install a mod with provided slug. Currently, Modrinth only.
+    """
     target_dir = ctx.obj['dir'] if target_dir is None else target_dir
     mods_dir = find_mods_dir(target_dir)
     if mods_dir is None:
         click.echo("Could not find mods directory.")
         return
-    modloader = detect_modloader(target_dir).split()[0].lower() if modloader is None else modloader
-    mc_version = detect_client(target_dir).split()[-1] if mc_version is None else mc_version
+    try:
+        modloader = detect_modloader(target_dir).split()[0].lower() if modloader is None else modloader
+        mc_version = detect_client(target_dir).split()[-1] if mc_version is None else mc_version
+    except Exception as e:
+        click.echo("Could not define modloader of client version. Try specifying it.")
+        return
     if modloader is None:
         click.echo("Could not define currently used modloader. Try specifying it.")
         return
@@ -187,7 +209,14 @@ def install(ctx, target, modloader, mc_version, mod_version, target_dir):
     try:
         dependencies = instl(target, modloader, mc_version, mods_dir, mod_version)
         if dependencies:
-            click.echo()
+            click.echo(f"There are {len(dependencies)} dependencies for this mod. Proceed with installation? [y/N] (Yes by default)")
+            answer = input().lower()
+            while (answer not in ['y', 'n', '']):
+                click.echo(f"There are {len(dependencies)} dependencies for this mod. Proceed with installation? [y/N] (Yes by default)")
+                answer = input()
+            if (answer == 'n'):
+                return
+            click.echo("Dependencies are currently unsupported") #TODO: Deps
     except (LookupError, RuntimeError) as e:
         click.echo(e)
 

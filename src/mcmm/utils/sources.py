@@ -121,13 +121,12 @@ def install(target: str, modloader: str, mc_version: str, target_dir: str,
                 and v.get('version_type') == 'release']
     if not versions:
         raise LookupError(f"No builds of {target} for {modloader} {mc_version}")
-    for v in versions:
-        v['version_number'] = (v['version_number'].replace('mc', '').replace(modloader, '').
-                               replace(mc_version, '').replace('-', '').replace('+', ''))
     if not versions:
         raise LookupError(f"No builds of {target} for {modloader} {mc_version}")
     if mod_version is not None:
+        print(versions)
         versions = list(filter(lambda v: v['version_number'] == mod_version, versions))
+        print(versions)
         if not versions:
             raise LookupError(f"No builds of {target} {mod_version} for {modloader} {mc_version}")
         version = versions[0]

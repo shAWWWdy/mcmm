@@ -3,6 +3,8 @@ import os
 import platform
 from datetime import datetime
 from typing import cast
+import zipfile
+import tomllib
 
 from .version_processors import *
 
@@ -166,3 +168,102 @@ def detect_modloader(target_path: str | None = None) -> str | None:
     if last_used_version is not None:
         return __process_raw_modloader_version(last_used_version)
     return last_used_version
+
+
+def __manifest_version(z: zipfile.ZipFile) -> str | None:
+    try:
+        text = z.read("META-INF/MANIFEST.MF").decode("utf-8", errors="replace")
+    except KeyError:
+        return None
+    for line in text.splitlines():
+        if line.startswith("Implementation-Version:"):
+            return line.split(":", 1)[1].strip()
+    return None
+
+
+def read_mod_meta(path:str):
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+            if "fabric.mod.json" in names:
+                data = json.loads(z.read("fabric.mod.json").decode("utf-8", errors="replace"), strict=False)
+                return {
+                    "id": data.get("id", "Undefined"),
+                    "name": data.get("name") or data.get("id", "Undefined"),
+                    "version": data.get("version", "Undefined"),
+                    "loader": "fabric",
+                    "mc": data.get("depends", {}).get("minecraft", "Undefined"),
+                    "side": data.get("environment", "*").replace("*", "both")
+                }
+            if "quilt.mod.json" in names:
+                data = json.loads(z.read("quilt.mod.json").decode("utf-8", errors="replace"),
+                                  strict=False).get("quilt_loader", {})
+                deps = {x.get("id"): x.get("versions")
+                        for x in data.get("depends", []) if isinstance(x, dict)}
+                md = data.get("metadata", {})
+                return {"id": data.get("id", "Undefined"),
+                        "name": md.get("name") or data.get("id", "Undefined"),
+                        "version": data.get("version", "Undefined"),
+                        "loader": "quilt",
+                        "mc": deps.get("minecraft", "Undefined"),
+                        "side": md.get("environment", "*").replace("*", "both")}
+            for name, loader in (("META-INF/neoforge.mods.toml", "neoforge"),
+                                  ("META-INF/mods.toml", "forge")):
+                if name not in names:
+                    continue
+                data = tomllib.loads(z.read(name).decode("utf-8", errors="replace"))
+                mod = (data.get("mods") or  [{}])[0]
+                mid = mod.get("modId")
+                version = mod.get("version") or ""
+                if version.startswith("${"):
+                    version = __manifest_version(z) or None
+                mc, side = None, "both"
+                for dep in data.get("dependencies", {}).get(mid, []):
+                    if dep.get("modId") == "minecraft":
+                        mc = dep.get("versionRange", "Undefined")
+                        if "extension" in mc:
+                            mc = None
+                        side = dep.get("side", "both")
+                return {"id": mid,
+                        "name": mod.get("displayName", "Undefined") or mid,
+                        "version": version,
+                        "loader": loader,
+                        "mc": mc,
+                        "side": side}
+            if "mcmod.info" in names:
+                raw = json.loads(z.read("mcmod.info").decode("utf-8", errors="replace"), strict=False)
+                items = raw.get("modList", []) if isinstance(raw, dict) else raw
+                m = items[0] if items else {}
+                return {"id": m.get("modid", "Undefined"),
+                        "name": m.get("name", "Undefined") or m.get("modid", "Undefined"),
+                        "version": m.get("version", "Undefined"),
+                        "loader": "forge",
+                        "mc": m.get("mcversion", "Undefined").replace("extension 'minecraft' property 'mcVersion'", "Undefined"),
+                        "side": m.get("side", "both")}
+    except (zipfile.BadZipFile, OSError, ValueError, tomllib.TOMLDecodeError) as e:
+        print(e)
+    return {"id": "Undefined",
+            "name": "Undefined",
+            "version": "Undefined",
+            "loader": "Undefined",
+            "mc": "Undefined",
+            "side": "Undefined"}
+
+def listfunc(target_dir:str):
+    mods = [entry.path for entry in os.scandir(target_dir) if entry.is_file() and entry.name.endswith(".jar")]
+    rows = []
+    for mod in mods:
+        try:
+            data = read_mod_meta(mod)
+        except Exception as e:
+            data = {"id": "Undefined",
+                    "name": "Undefined",
+                    "version": "Undefined",
+                    "loader": "Undefined",
+                    "mc": "Undefined",
+                    "side": "Undefined"}
+        rows.append([data.get("id"), data.get("name"), data.get("version"),
+                     data.get("loader"), data.get("mc"), data.get("side")])
+    if rows:
+        rows.insert(0, ["ID", "Name", "Version", "Loader", "Client version", "Side"])
+    return rows
