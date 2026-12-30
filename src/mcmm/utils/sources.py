@@ -3,9 +3,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from .config import get_config
 
-API = "https://api.modrinth.com/v2"
-HEADER = {"User-Agent": "mcmm/0.0.0 (https://github.com/shAWWWdy/mcmm)"}
+cfg = get_config()
+API = cfg["modrinth"]["api_url"]
+HEADER = {"User-Agent": cfg["modrinth"]["user_agent"]}
 
 
 def __get(path: str, params: dict | None = None):
@@ -15,6 +17,23 @@ def __get(path: str, params: dict | None = None):
     req = urllib.request.Request(url, headers=HEADER)
     with urllib.request.urlopen(req, timeout=30) as response:
         return json.loads(response.read().decode())
+
+def __post(path: str, body: dict):
+    req = urllib.request.Request(API + path,
+                                 data=json.dumps(body).encode("utf-8"),
+                                 headers={**HEADER, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as response:
+        return json.loads(response.read().decode())
+
+
+def resolve_by_hashes(hashes: list[str]) -> dict:
+    """sha512 -> version object from Modrinth."""
+    if not hashes:
+        return {}
+    try:
+        return __post("/version_files", {"hashes": hashes, "algorithm": "sha512"}) or {}
+    except Exception:
+        return {}
 
 
 def search(query: str, mc_version: str, loader: str, suitable:bool,
@@ -120,6 +139,9 @@ def get_versions(slug: str, mc_version: str, loader: str) -> list[dict]:
 def install(target: str, modloader: str, mc_version: str, target_dir: str,
             mod_version: str | None = None):
     from .installers import download_file
+    from .installers import download_file
+    from rich.progress import Progress, BarColumn, DownloadColumn, TextColumn, TimeRemainingColumn, TransferSpeedColumn
+
     versions = [v for v in get_versions(target, mc_version, modloader) if v.get("status") == "listed"
                 and v.get('version_type') == 'release']
     if not versions:
@@ -137,8 +159,20 @@ def install(target: str, modloader: str, mc_version: str, target_dir: str,
     file = next((f for f in version["files"] if f.get("primary")), version["files"][0])
     dest = Path(target_dir) / file["filename"]
 
-    if not download_file(file["url"], dest):
-        raise RuntimeError(f"Failed to download {file['filename']}")
+    with Progress(
+            TextColumn("[bold cyan]{task.description}"),
+            BarColumn(),
+            DownloadColumn(),
+            TransferSpeedColumn(),
+            TimeRemainingColumn()
+    ) as progress:
+        task = progress.add_task(file["filename"], total=file.get("size"))
+
+        def hook(n):
+            progress.update(task, advance=n)
+
+        if not download_file(file["url"], dest, file["hashes"].get("sha512"), hook=hook):
+            raise RuntimeError(f"Failed to download {file['filename']}")
 
     required = [d for d in version["dependencies"] if d["dependency_type"] == "required"]
     return required

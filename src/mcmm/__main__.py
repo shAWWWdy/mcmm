@@ -4,7 +4,12 @@ import mcmm
 import mcmm.utils.cache as cache
 from mcmm.utils.detectors import *
 from mcmm.utils.installers import *
+from mcmm.utils.manifest import write_manifest, restore_manifest
 from mcmm.utils.sources import search as srch, parse_search_output, install as instl
+from .utils.config import get_config
+
+cfg = get_config()
+
 
 
 @click.group(invoke_without_command=True)
@@ -27,14 +32,25 @@ def cli(ctx, version, target_dir):
 @click.option("--dir", "-d", "target_dir", type=click.Path(exists=True, file_okay=False),
               default=None, help="Execute in provided directory.")
 @click.option("--raw", is_flag=True, default=False)
+@click.option("-r", "--requirements", default=None, type=click.Path(file_okay=True))
+@click.option("--online", is_flag=True, default=False,
+              help="Resolve Modrinth project ids while writing the manifest.")
 @click.pass_context
-def list(ctx, target_dir, raw):
+def list(ctx, target_dir, raw, requirements, online):
     """List all installed mods in current mods folder"""
     if target_dir is None:
         target_dir = ctx.obj['dir']
     mods_dir = find_mods_dir(target_dir)
     if mods_dir is None:
         click.echo("Could not find mods directory. Make sure it exists.")
+        return
+
+    if requirements:
+        loader_raw = detect_modloader(target_dir)
+        n = write_manifest(mods_dir, Path(requirements),
+                           loader_raw.split()[0].lower() if loader_raw else None,
+                           detect_client(target_dir), online)
+        click.echo(f"{n} mods written to {requirements}")
         return
 
     if raw:
@@ -53,6 +69,7 @@ def list(ctx, target_dir, raw):
         '\n'.join([' | '.join(item.ljust(widths[i]) for (i, item) in enumerate(row)) for row in mods]) + '\n' +
         f"{len(mods) - 2} total".rjust(sum(widths) + (len(mods[0]) - 1) * 3)
     )
+
 
 
 @cli.command()
@@ -127,7 +144,7 @@ def cache_func(action, target):
         case "dir":
             click.echo(cache.dir())
         case "list":
-            cache.list()
+            click.echo('\n'.join(cache.list() or ["Cache is empty"]))
         case "remove":
             if target is None:
                 click.echo("Usage: mcmm cache remove <filename>")
@@ -144,7 +161,7 @@ def cache_func(action, target):
 @click.option("--mc-version", "-c", required=False, default='any', help="Specify Minecraft instance version")
 @click.option("--dir", "-d", "target_dir", type=click.Path(exists=True, file_okay=False),
               default=None, help="Execute in provided directory.")
-@click.option("--limit", "-l", default=10, help="How many rows to show")
+@click.option("--limit", "-l", default=cfg["general"]["default_limit"], help="How many rows to show")
 @click.option("--offset", "-f", default=0, help="How many rows to skip")
 @click.option("--suitable", "-s", default=False, is_flag=True, help="Show suitable mods only")
 @click.pass_context
@@ -177,15 +194,18 @@ def search(ctx, target, modloader, mc_version, target_dir, limit, offset, suitab
     click.echo(parse_search_output(srch(target, mc_version, modloader, suitable, limit, offset), suitable))
 
 @cli.command()
-@click.argument("target", required=True)
+@click.argument("target", required=False)
 @click.argument("modloader", required=False, default=None,
                 type=click.Choice(["fabric", "forge", "neoforge", "quilt"], case_sensitive=False))
 @click.option("--mc-version", "-c", default=None, help="Specify Minecraft instance version")
 @click.option("--mod-version", "-v", default=None, help="Specify mod version")
 @click.option("--dir", "-d", "target_dir", type=click.Path(exists=True, file_okay=False),
               default=None, help="Execute in provided directory.")
+@click.option("--requirements", "-r",
+              type=click.Path(exists=True, dir_okay=False), default=None,
+              help="Restore mods from manifest FILE instead of installing TARGET.")
 @click.pass_context
-def install(ctx, target, modloader, mc_version, mod_version, target_dir):
+def install(ctx, target, modloader, mc_version, mod_version, target_dir, requirements):
     """
     Install a mod with provided slug. Currently, Modrinth only.
     """
@@ -194,6 +214,18 @@ def install(ctx, target, modloader, mc_version, mod_version, target_dir):
     if mods_dir is None:
         click.echo("Could not find mods directory.")
         return
+
+    if requirements:
+        loader_raw = detect_modloader(target_dir)
+        restore_manifest(Path(requirements), mods_dir,
+                         loader_raw.split()[0].lower() if loader_raw else None,
+                         detect_client(target_dir))
+        return
+
+    if target is None:
+        click.echo("Provide a target or --requirements FILE.")
+        return
+
     try:
         modloader = detect_modloader(target_dir).split()[0].lower() if modloader is None else modloader
         mc_version = detect_client(target_dir).split()[-1] if mc_version is None else mc_version
@@ -258,5 +290,8 @@ def uninstall(ctx, target, target_dir):
             return
     click.echo(f"Could not find {target}.")
 
-if __name__ == "__main__":
+def main():
     cli()
+
+if __name__ == "__main__":
+    main()

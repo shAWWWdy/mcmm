@@ -213,13 +213,13 @@ def read_mod_meta(path:str):
                     continue
                 data = tomllib.loads(z.read(name).decode("utf-8", errors="replace"))
                 mod = (data.get("mods") or  [{}])[0]
-                mid = mod.get("modId")
-                version = mod.get("version", "Undefined") or ""
+                mid = mod.get("modId", "Undefined")
+                version = mod.get("version", "Undefined")
                 if version.startswith("${"):
                     version = __manifest_version(z) or "Undefined"
                 mc, side = None, "both"
                 for dep in data.get("dependencies", {}).get(mid, []):
-                    if dep.get("modId") == "minecraft":
+                    if isinstance(dep, dict) and dep.get("modId") == "minecraft":
                         mc = dep.get("versionRange", "Undefined")
                         if "extension" in mc:
                             mc = "Undefined"

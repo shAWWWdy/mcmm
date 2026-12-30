@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import shutil
@@ -9,9 +10,12 @@ from pathlib import Path
 import click
 
 from .detectors import find_default_minecraft_dir
+from rich.progress import (Progress, BarColumn, DownloadColumn, TextColumn,
+                           TimeRemainingColumn, TransferSpeedColumn)
+from .config import get_config
 
-CACHE_DIR = Path.home() / ".mcmm" / "cache" / "installers"
-HEADER = "Mozilla/5.0 (compatible; mcmm/0.1)"
+CACHE_DIR = Path(get_config()["general"]["cache_dir"]).expanduser() / "installers"
+HEADER = get_config()["modrinth"]["user_agent"]
 
 
 def setup_modloader(modloader: str, mc_version: str, modloader_version: str | None = None, silent: bool | None = None, server:bool|None = None, path:str | None = None):
@@ -44,62 +48,31 @@ def setup_modloader(modloader: str, mc_version: str, modloader_version: str | No
             __setup_quilt(mc_version, modloader_version, silent, server, path)
 
 
-def download_file(url: str, save_path: Path, sha512: str | None = None, size: int | None = None) -> bool:
-    """
-    Downloads file optionally checking its sha key
-
-    :param url:
-    :param save_path:
-    :param sha512: Expected sha512 key
-    :param size:
-    """
-    import hashlib
-
+def download_file(url: str, save_path: Path, sha512: str | None = None,
+                  hook=None) -> bool:
+    """hook: callable(int) — отчёт о записанных байтах. Бар создаётся вызывающим."""
     tmp = save_path.with_name(save_path.name + ".part")
-
     try:
         req = urllib.request.Request(url, headers={"User-Agent": HEADER})
         with urllib.request.urlopen(req, timeout=60) as response:
-            if size is None:
-                size = int(response.headers.get("Content-Length", 0))
-
             hasher = hashlib.sha512() if sha512 else None
-
             with open(tmp, "wb") as file:
-                if size > 0:
-                    # С прогресс-баром
-                    with click.progressbar(
-                            length=size,
-                            label=save_path.name,
-                            show_pos=True,
-                            show_percent=True
-                    ) as bar:
-                        while chunk := response.read(8192):
-                            file.write(chunk)
-                            if hasher:
-                                hasher.update(chunk)
-                            bar.update(len(chunk))
-                else:
-                    while chunk := response.read(8192):
-                        file.write(chunk)
-                        if hasher:
-                            hasher.update(chunk)
-
-            if sha512 and hasher:
-                actual = hasher.hexdigest()
-                if actual != sha512:
-                    click.echo(f"Hash mismatch: expected {sha512[:16]}..., got {actual[:16]}...")
-                    tmp.unlink(missing_ok=True)
-                    return False
-
+                while chunk := response.read(65536):
+                    file.write(chunk)
+                    if hasher:
+                        hasher.update(chunk)
+                    if hook:
+                        hook(len(chunk))
+            if hasher and hasher.hexdigest() != sha512:
+                click.echo(f"Hash mismatch for {save_path.name}", err=True)
+                tmp.unlink(missing_ok=True)
+                return False
             tmp.replace(save_path)
             return True
-
     except urllib.error.HTTPError as e:
-        click.echo(f"Download failed: HTTP {e.code} {e.reason} — {url}")
+        click.echo(f"Download failed: HTTP {e.code} {e.reason}", err=True)
     except Exception as e:
-        click.echo(f"Download failed: {e}")
-
+        click.echo(f"Download failed: {e}", err=True)
     tmp.unlink(missing_ok=True)
     return False
 

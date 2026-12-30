@@ -7,10 +7,12 @@ CACHE_DIR = Path.home() / ".mcmm" / "cache" / "installers"
 def dir():
     return str(CACHE_DIR)
 
-def list():
+def list() -> list[str]:
+    output = []
     for file in os.listdir(CACHE_DIR):
         if file.endswith(".jar"):
-            click.echo(file)
+            output.append(file)
+    return output
 
 def remove(filename):
     target = (CACHE_DIR / filename).resolve()
