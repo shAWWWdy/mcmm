@@ -44,7 +44,7 @@ def setup_modloader(modloader: str, mc_version: str, modloader_version: str | No
             __setup_quilt(mc_version, modloader_version, silent, server, path)
 
 
-def __download_file(url: str, save_path: Path) -> bool:
+def download_file(url: str, save_path: Path) -> bool:
     tmp = save_path.with_name(save_path.name + ".part")
     try:
         req = urllib.request.Request(url, headers={"User-Agent": HEADER})
@@ -76,7 +76,7 @@ def __setup_fabric(mc_version: str, modloader_version: str | None, silent: bool 
 
     if installer_path.is_file():
         click.echo(f"Requirement already satisfied: fabric installer in {installer_path}")
-    elif not __download_file(url, installer_path):
+    elif not download_file(url, installer_path):
         click.echo("Could not download fabric installer")
         return
     else:
@@ -127,7 +127,7 @@ def __setup_forge(mc_version: str, modloader_version: str | None, silent: bool |
     installer_path = CACHE_DIR / filename
     if installer_path.is_file():
         click.echo(f"Requirement already satisfied: forge installer in {installer_path}")
-    elif not __download_file(download_url, installer_path):
+    elif not download_file(download_url, installer_path):
         click.echo("Could not download forge installer")
         return
     else:
@@ -181,7 +181,7 @@ def __setup_neoforge(mc_version: str, modloader_version: str | None, silent: boo
     download_url = download_url.replace("{MODLOADER}", modloader_version)
     if installer_path.is_file():
         click.echo(f"Requirement already satisfied: {installer_path}")
-    elif not __download_file(download_url, installer_path):
+    elif not download_file(download_url, installer_path):
         click.echo("Could not download neoforge installer")
         return
     else:
@@ -218,7 +218,7 @@ def __setup_quilt(mc_version: str, modloader_version: str | None, silent: bool |
 
     if installer_path.is_file():
         click.echo(f"Requirement already satisfied: {installer_path}")
-    elif not __download_file(download_url, installer_path):
+    elif not download_file(download_url, installer_path):
         click.echo("Could not download quilt installer")
         return
     else:

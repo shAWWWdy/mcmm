@@ -121,15 +121,13 @@ def detect_client(target_path: str | None = None) -> str | None:
         with open(os.path.join(minecraft_dir, "launcher_profiles.json"), 'r') as file:
             profiles = json.load(file)['profiles']
             last_used_version: str | None = None
-            last_used_time = 0
-            for profile in profiles.values():
-                if 'gameDir' in profile.keys() and profile['gameDir'] in current_dir:
-                    if profile['gameDir'] in current_dir:
-                        if 'lastUsed' in profile.keys() and profile['lastUsed']:
-                            time = int(datetime.fromisoformat(profile['lastUsed']).timestamp() * 1000)
-                            if time > last_used_time:
-                                last_used_time = time
-                                last_used_version = profile['lastVersionId']
+            if minecraft_dir in current_dir:
+                candidates = list(filter(lambda x: 'gameDir' not in x, profiles.values()))
+            else:
+                candidates = list(filter(lambda x: 'gameDir' in x
+                                                   and x['gameDir'] in current_dir, profiles.values()))
+            candidates = sorted(candidates, key=lambda x: x['lastUsed'])
+            last_used_version = candidates[-1]['lastVersionId'] if len(candidates) > 0 else None
     except Exception:
         pass
 
@@ -155,15 +153,13 @@ def detect_modloader(target_path: str | None = None) -> str | None:
         with open(os.path.join(minecraft_dir, "launcher_profiles.json"), 'r') as file:
             profiles = json.load(file)['profiles']
             last_used_version: str | None = None
-            last_used_time = 0
-            for profile in profiles.values():
-                if 'gameDir' in profile.keys() and profile['gameDir'] in current_dir:
-                    if profile['gameDir'] in current_dir:
-                        if 'lastUsed' in profile.keys() and profile['lastUsed']:
-                            time = int(datetime.fromisoformat(profile['lastUsed']).timestamp() * 1000)
-                            if time > last_used_time:
-                                last_used_time = time
-                                last_used_version = cast(str, profile['lastVersionId'])
+            if minecraft_dir in current_dir:
+                candidates = list(filter(lambda x: 'gameDir' not in x, profiles.values()))
+            else:
+                candidates = list(filter(lambda x: 'gameDir' in x
+                                                   and x['gameDir'] in current_dir, profiles.values()))
+            candidates = sorted(candidates, key=lambda x: x['lastUsed'])
+            last_used_version = candidates[-1]['lastVersionId'] if len(candidates) > 0 else None
     except Exception:
         pass
 

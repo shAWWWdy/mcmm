@@ -105,59 +105,42 @@ def parse_search_output(hits: dict, suitable:bool) -> str:
     ) + "\n" + f"{len(rows) - 2} shown".rjust((sum(widths) + 3 * (len(rows[0]) - 1)))
 
 
-def get_versions(project: str, mc_version: str,
-                 loader: str) -> list[dict]:
+def get_versions(slug: str, mc_version: str, loader: str) -> list[dict]:
     params = {}
     if loader:
-        params["loaders"] = json.dumps([loader])  # '["fabric"]'
+        params["loaders"] = json.dumps([loader])
     if mc_version:
-        params["game_versions"] = json.dumps([mc_version])  # '["1.21.1"]'
-    return __get(f"/project/{project}/version", params)
-
-def __pick_version(versions: list[dict], wanted: str) -> dict:
-    import re
-    # 1. Точное совпадение по номеру или id — всегда приоритет
-    for v in versions:
-        if wanted in (v["version_number"], v["id"]):
-            return v
-
-    # 2. Подстрока с границами
-    pattern = re.compile(r"(?<![\d.])" + re.escape(wanted) + r"(?!\d)")
-    candidates = [v for v in versions if pattern.search(v["version_number"])]
-    if not candidates:
-        raise LookupError(f"No version matching {wanted}. Available: "
-                          + ", ".join(v["version_number"] for v in versions))
-
-    # 3. Среди совпавших предпочитаем релиз
-    releases = [v for v in candidates if v["version_type"] == "release"]
-    if releases:
-        candidates = releases
-
-    # 4. Всё ещё неоднозначно — не угадываем
-    if len(candidates) > 1:
-        raise LookupError("Ambiguous, be more specific: "
-                          + ", ".join(v["version_number"] for v in candidates))
-    return candidates[0]
+        params["game_versions"] = json.dumps([mc_version])
+    return __get(f"/project/{slug}/version", params)
 
 
 def install(target: str, modloader: str, mc_version: str, target_dir: str,
             mod_version: str | None = None):
-    from .installers import __download_file
-    versions = [v for v in get_versions(target, mc_version, modloader)
-                if v.get("status") == "listed"]
+    from .installers import download_file
+    versions = [v for v in get_versions(target, mc_version, modloader) if v.get("status") == "listed"
+                and v.get('version_type') == 'release']
     if not versions:
         raise LookupError(f"No builds of {target} for {modloader} {mc_version}")
-
+    for v in versions:
+        v['version_number'] = (v['version_number'].replace('mc', '').replace(modloader, '').
+                               replace(mc_version, '').replace('-', '').replace('+', ''))
+    if not versions:
+        raise LookupError(f"No builds of {target} for {modloader} {mc_version}")
     if mod_version is not None:
-        version = __pick_version(versions, mod_version)
+        versions = list(filter(lambda v: v['version_number'] == mod_version, versions))
+        if not versions:
+            raise LookupError(f"No builds of {target} {mod_version} for {modloader} {mc_version}")
+        version = versions[0]
     else:
-        version = next((v for v in versions if v["version_type"] == "release"), versions[0])
+        version = next((v for v in versions), versions[0])
+    if version is None:
+        raise LookupError(f"No builds of {target} {mod_version} for {modloader} {mc_version}")
 
     file = next((f for f in version["files"] if f.get("primary")), version["files"][0])
     dest = Path(target_dir) / file["filename"]
 
-    if not __download_file(file["url"], dest):
+    if not download_file(file["url"], dest):
         raise RuntimeError(f"Failed to download {file['filename']}")
 
     required = [d for d in version["dependencies"] if d["dependency_type"] == "required"]
-    return version, file, dest, required
+    return required
