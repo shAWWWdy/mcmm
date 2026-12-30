@@ -44,18 +44,62 @@ def setup_modloader(modloader: str, mc_version: str, modloader_version: str | No
             __setup_quilt(mc_version, modloader_version, silent, server, path)
 
 
-def download_file(url: str, save_path: Path) -> bool:
+def download_file(url: str, save_path: Path, sha512: str | None = None, size: int | None = None) -> bool:
+    """
+    Downloads file optionally checking its sha key
+
+    :param url:
+    :param save_path:
+    :param sha512: Expected sha512 key
+    :param size:
+    """
+    import hashlib
+
     tmp = save_path.with_name(save_path.name + ".part")
+
     try:
         req = urllib.request.Request(url, headers={"User-Agent": HEADER})
-        with urllib.request.urlopen(req, timeout=60) as response, open(tmp, "wb") as file:
-            shutil.copyfileobj(response, file)
-        tmp.replace(save_path)
-        return True
+        with urllib.request.urlopen(req, timeout=60) as response:
+            if size is None:
+                size = int(response.headers.get("Content-Length", 0))
+
+            hasher = hashlib.sha512() if sha512 else None
+
+            with open(tmp, "wb") as file:
+                if size > 0:
+                    # С прогресс-баром
+                    with click.progressbar(
+                            length=size,
+                            label=save_path.name,
+                            show_pos=True,
+                            show_percent=True
+                    ) as bar:
+                        while chunk := response.read(8192):
+                            file.write(chunk)
+                            if hasher:
+                                hasher.update(chunk)
+                            bar.update(len(chunk))
+                else:
+                    while chunk := response.read(8192):
+                        file.write(chunk)
+                        if hasher:
+                            hasher.update(chunk)
+
+            if sha512 and hasher:
+                actual = hasher.hexdigest()
+                if actual != sha512:
+                    click.echo(f"Hash mismatch: expected {sha512[:16]}..., got {actual[:16]}...")
+                    tmp.unlink(missing_ok=True)
+                    return False
+
+            tmp.replace(save_path)
+            return True
+
     except urllib.error.HTTPError as e:
         click.echo(f"Download failed: HTTP {e.code} {e.reason} — {url}")
     except Exception as e:
         click.echo(f"Download failed: {e}")
+
     tmp.unlink(missing_ok=True)
     return False
 
