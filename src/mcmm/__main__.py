@@ -237,16 +237,26 @@ def uninstall(ctx, target, target_dir):
         click.echo("Could not find mods directory. Make sure it exists.")
         return
 
-    target_path = os.path.join(mods_dir, target)
     entries = [entry.path for entry in os.scandir(mods_dir) if entry.is_file() and entry.name.endswith(".jar")]
     mods = listfunc(mods_dir)
+    if target in entries:
+        os.remove(target)
+        click.echo(f"{target} uninstalled successfully")
+        return
+
+    target_path = os.path.join(mods_dir, target)
     if target_path in entries:
         os.remove(target_path)
-        click.echo(f"{target} uninstalled successfully")
-    for i in range(len(mods)):
-        if mods[i][0] == target:
-            os.remove(entries[i - 1])
-            click.echo(f"{entries[i - 1]} uninstalled successfully")
+        click.echo(f"{target_path} uninstalled successfully")
+        return
+
+    for entry in entries:
+        meta = read_mod_meta(entry)
+        if meta.get("id") == target:
+            os.remove(entry)
+            click.echo(f"{entry} uninstalled successfully")
+            return
+    click.echo(f"Could not find {target}.")
 
 if __name__ == "__main__":
     cli()
