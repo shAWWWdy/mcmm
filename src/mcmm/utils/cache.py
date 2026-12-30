@@ -13,7 +13,10 @@ def list():
             click.echo(file)
 
 def remove(filename):
-    os.remove(CACHE_DIR / filename)
+    target = (CACHE_DIR / filename).resolve()
+    if not target.is_relative_to(CACHE_DIR):
+        raise ValueError("Path traversal detected")
+    target.unlink()
 
 def purge():
     for filename in os.listdir(CACHE_DIR):

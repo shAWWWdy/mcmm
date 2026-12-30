@@ -241,7 +241,7 @@ def read_mod_meta(path:str):
                         "mc": m.get("mcversion", "Undefined").replace("extension 'minecraft' property 'mcVersion'", "Undefined"),
                         "side": m.get("side", "both")}
     except (zipfile.BadZipFile, OSError, ValueError, tomllib.TOMLDecodeError) as e:
-        print(e)
+        pass
     return {"id": "Undefined",
             "name": "Undefined",
             "version": "Undefined",

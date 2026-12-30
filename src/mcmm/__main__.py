@@ -164,7 +164,7 @@ def search(ctx, target, modloader, mc_version, target_dir, limit, offset, suitab
             temp = detect_modloader(target_dir)
             if temp is not None:
                 modloader = temp.split()[0].lower().strip()
-            if modloader == 'vanilla' or None:
+            if modloader in ('vanilla', None):
                 click.echo("Could not define currently used modloader. Try specifying it.")
                 return
         if mc_version == 'any':

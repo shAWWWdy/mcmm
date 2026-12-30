@@ -85,7 +85,10 @@ def parse_search_output(hits: dict, suitable:bool) -> str:
                         not suffix,
                         parts(suffix.replace("-", ".")))
             versions:list[str] = sorted([v for v in h['versions'] if v.replace('.', '').isdigit()], key=version_key)
-            row.append(f"{versions[0].ljust(6)} ... {versions[-1].rjust(6)}")
+            if versions:
+                row.append(f"{versions[0].ljust(6)} ... {versions[-1].rjust(6)}")
+            else:
+                row.append("Undefined")
             rows.append(row)
 
     if not rows:
@@ -121,17 +124,13 @@ def install(target: str, modloader: str, mc_version: str, target_dir: str,
                 and v.get('version_type') == 'release']
     if not versions:
         raise LookupError(f"No builds of {target} for {modloader} {mc_version}")
-    if not versions:
-        raise LookupError(f"No builds of {target} for {modloader} {mc_version}")
     if mod_version is not None:
-        print(versions)
         versions = list(filter(lambda v: v['version_number'] == mod_version, versions))
-        print(versions)
         if not versions:
             raise LookupError(f"No builds of {target} {mod_version} for {modloader} {mc_version}")
         version = versions[0]
     else:
-        version = next((v for v in versions), versions[0])
+        version = versions[0]
     if version is None:
         raise LookupError(f"No builds of {target} {mod_version} for {modloader} {mc_version}")
 
