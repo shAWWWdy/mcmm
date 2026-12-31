@@ -21,7 +21,15 @@ jobs:
         run: |
           SEP=":"; [ "$RUNNER_OS" = "Windows" ] && SEP=";"
           pyinstaller --onefile --name mcmm --clean --noconfirm \
-            --add-data "pyproject.toml${SEP}." src/run.py
+            --add-data "pyproject.toml${SEP}." src/launcher.py
+      - name: Rename for OS
+        shell: bash
+        run: |
+          case "${{ matrix.os }}" in
+            windows-latest) mv dist/mcmm.exe dist/mcmm-windows-x64.exe ;;
+            macos-latest)   mv dist/mcmm dist/mcmm-macos-arm64 ;;
+            ubuntu-latest)  mv dist/mcmm dist/mcmm-linux-x64 ;;
+          esac
       - uses: actions/upload-artifact@v4
         with:
           name: mcmm-${{ matrix.os }}
@@ -31,12 +39,16 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      contents: write  # Обязательно для создания релиза
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: dist
+      - name: Flatten artifacts
+        run: |
+          mkdir -p out
+          find dist -type f -exec mv {} out/ \;
       - uses: softprops/action-gh-release@v2
         with:
-          files: dist/**/*
+          files: out/*
           generate_release_notes: true
