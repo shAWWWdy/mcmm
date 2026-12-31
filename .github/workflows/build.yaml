@@ -21,7 +21,7 @@ jobs:
         run: |
           SEP=":"; [ "$RUNNER_OS" = "Windows" ] && SEP=";"
           pyinstaller --onefile --name mcmm --clean --noconfirm \
-            --add-data "pyproject.toml${SEP}." src/launcher.py
+            --add-data "pyproject.toml${SEP}." src/run.py
       - name: Rename for OS
         shell: bash
         run: |
