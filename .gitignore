@@ -25,3 +25,4 @@ src/mcmm/config.toml
 # Build
 build/
 dist/
+mcmm.spec
